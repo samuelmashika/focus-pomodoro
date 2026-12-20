@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-title" content="Focus">
+<title>Focus Pomodoro</title>
+<meta name="claude:search" content="Application Pomodoro mobile pour réviser : un minuteur circulaire avec focus, pause courte et pause longue réglables, un suivi des heures par cours avec objectifs et échéances, et un classement hebdomadaire contre neuf adversaires fictifs qui se remet à zéro chaque dimanche à minuit. Thème sombre couleur tomate, pensé pour le téléphone. Aussi appelé minuteur de travail, timer d'étude, tomato timer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff5f1,#170e1d);--card:light-dark(#ffffff,#241829);--card2:light-dark(#fbe9e2,#2f2136);--ink:light-dark(#2a1520,#f8edf0);--mute:light-dark(#7a5f69,#b9a4ae);--line:light-dark(#f0d8cf,#3b2a43);--acc:#ff5a3c;--teal:#22b3a1;--blue:#5b7cfa;--warn:#f2a516;--ok:#2fbf71;--disp:'Outfit',system-ui,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'DM Sans',system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+h1,h2,h3{font-family:var(--disp);line-height:1.1;margin:0}
+.scroll{overflow-x:auto;scrollbar-width:none}.scroll::-webkit-scrollbar{display:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{max-width:560px;margin:0 auto;min-height:100%;padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 96px)}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+header h1{font-size:30px;font-weight:700}
+#sync{font-size:13px;color:var(--mute);text-align:right}
+.view{display:none}.view.on{display:block;animation:fade .25s ease}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px;margin-bottom:14px}
+.card h3{font-size:19px;margin-bottom:12px}
+.lbl{font-size:13px;color:var(--mute)}
+.bar{height:10px;border-radius:99px;background:var(--card2);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px;background:var(--acc);transition:width .4s}
+.btn{min-height:48px;padding:0 18px;border-radius:14px;background:var(--card2);font-weight:700}
+.btn.pri{background:var(--acc);color:#fff}.btn.danger{background:transparent;color:#e5484d;border:1.5px solid #e5484d}
+</style>
+<div id="app">
+<header><h1 id="title">Minuteur</h1><div id="sync">Sauvegardé sur ce téléphone</div></header>
+
+<style>
+.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;background:var(--card);border:1px solid var(--line);padding:5px;border-radius:18px}
+.modes button{min-height:44px;border-radius:13px;font-weight:700;font-size:15px;color:var(--mute)}
+.modes button.on{background:var(--mc);color:#fff}
+.ringwrap{position:relative;width:min(84vw,330px);aspect-ratio:1;margin:22px auto 14px}
+.ringwrap svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ringwrap circle{fill:none;stroke-width:14;stroke-linecap:round}
+.track{stroke:var(--card2)}.prog{stroke:var(--mc);transition:stroke-dashoffset .3s linear,stroke .3s}
+.ringtxt{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:4px}
+.tlabel{font-weight:700;color:var(--mc);font-size:15px}
+.ttime{font-family:var(--disp);font-weight:600;font-size:clamp(58px,18vw,80px);line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-1px}
+.tcourse{font-size:14px;color:var(--mute);max-width:200px;margin:0 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dots{display:flex;gap:6px;justify-content:center;margin-top:6px}.dots i{width:9px;height:9px;border-radius:50%;background:var(--card2)}.dots i.f{background:var(--mc)}
+.ctrls{display:flex;align-items:center;justify-content:center;gap:22px;margin-bottom:24px}
+.ctrls .main{min-width:150px;height:64px;border-radius:99px;background:var(--mc);color:#fff;font-weight:700;font-size:19px;box-shadow:0 10px 26px -10px var(--mc)}
+.ctrls .ghost{width:54px;height:54px;border-radius:50%;background:var(--card);border:1px solid var(--line);display:grid;place-items:center}
+.ctrls svg{width:24px;height:24px}
+.sub{display:flex;justify-content:space-between;align-items:baseline;margin:0 2px 10px}.sub h3{font-size:18px}
+.chips{display:flex;gap:8px;padding-bottom:4px;margin-bottom:18px}
+.chips button{flex:none;min-height:44px;padding:0 16px;border-radius:99px;background:var(--card);border:1.5px solid var(--line);font-weight:500;display:flex;align-items:center;gap:8px}
+.chips button.on{border-color:var(--cc);background:color-mix(in srgb,var(--cc) 16%,var(--card))}
+.chips b{width:10px;height:10px;border-radius:50%;background:var(--cc)}
+.todayrow{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.big{font-family:var(--disp);font-size:30px;font-weight:600}
+</style>
+<section id="v-timer" class="view on">
+<div class="modes" id="modes"></div>
+<div class="ringwrap"><svg viewBox="0 0 260 260" aria-hidden="true"><circle class="track" cx="130" cy="130" r="116"/><circle class="prog" id="prog" cx="130" cy="130" r="116"/></svg>
+<div class="ringtxt"><div class="tlabel" id="tlabel">Focus</div><div class="ttime" id="ttime">25:00</div><div class="tcourse" id="tcourse"></div><div class="dots" id="dots"></div></div></div>
+<div class="ctrls">
+<button class="ghost" id="bReset" aria-label="Réinitialiser"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>
+<button class="main" id="bMain">Démarrer</button>
+<button class="ghost" id="bSkip" aria-label="Passer à la phase suivante"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l10 7-10 7z"/><path d="M19 5v14"/></svg></button>
+</div>
+<div class="sub"><h3>Matière</h3><span class="lbl">Le temps de focus va sur ce cours</span></div>
+<div class="chips scroll" id="cchips"></div>
+<div class="card" id="todayCard"></div>
+</section>
+
+<style>
+.glob{background:var(--acc);color:#fff;border:0}
+.glob .lbl{color:#ffe3dc}.glob .bar{background:#ffffff40}.glob .bar i{background:#fff}
+.cr{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.cr .dot{width:14px;height:14px;border-radius:50%;flex:none}
+.cr h3{margin:0;flex:1;font-size:18px}
+.cr button{min-height:40px;padding:0 14px;border-radius:12px;background:var(--card2);font-size:14px;font-weight:700}
+.num{display:flex;align-items:baseline;gap:8px;margin-bottom:10px}.num small{color:var(--mute);font-size:15px}
+.glob .num small{color:#ffe3dc}
+.meta{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:14px;color:var(--mute)}
+.glob .meta{color:#ffe3dc}
+.tag{font-weight:700}.tag.w{color:var(--warn)}.tag.k{color:var(--ok)}
+</style>
+<section id="v-courses" class="view"><div id="courses"></div><button class="btn" id="bAdd" style="width:100%">+ Ajouter un cours</button></section>
+
+<style>
+.wk{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.msg{font-weight:500;margin:4px 0 0}
+.lb{list-style:none;margin:0;padding:0}
+.lb li{display:grid;grid-template-columns:30px 40px minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 8px;border-radius:16px}
+.lb li.me{background:color-mix(in srgb,var(--acc) 16%,var(--card));outline:1.5px solid var(--acc)}
+.rk{font-family:var(--disp);font-weight:700;font-size:18px;text-align:center;color:var(--mute)}
+.rk.m0{color:#e0a800}.rk.m1{color:#9aa4b2}.rk.m2{color:#c07a45}
+.av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:15px}
+.nm b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:5px}
+.nm .bar{height:6px}
+.hv{font-family:var(--disp);font-weight:600;font-variant-numeric:tabular-nums;font-size:16px}
+.hist{list-style:none;margin:0;padding:0}.hist li{display:flex;justify-content:space-between;padding:9px 0;border-top:1px solid var(--line)}.hist li:first-child{border:0}
+</style>
+<section id="v-board" class="view"><div id="board"></div></section>
+
+<style>
+.days .r{display:grid;grid-template-columns:44px minmax(0,1fr) 64px;align-items:center;gap:10px;margin:8px 0;font-size:14px}
+.days .r span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.days .bar{position:relative;height:14px}
+.days .goal{position:absolute;top:0;bottom:0;width:2px;background:var(--ink);opacity:.5}
+.sess{list-style:none;margin:0;padding:0}.sess li{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.sess li:first-child{border:0}
+.sess .dot{width:10px;height:10px;border-radius:50%;flex:none}.sess span{flex:1}
+.sess button{width:40px;height:40px;border-radius:12px;color:var(--mute);font-size:22px}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+</style>
+<section id="v-stats" class="view"><div id="stats"></div></section>
+
+<style>
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;border-top:1px solid var(--line)}
+.card h3+.row,.presets+.row{border-top:0}
+.row input[type=number],.row input[type=text]{width:110px;min-height:44px;font:inherit;font-size:16px;color:var(--ink);background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:0 12px;text-align:center}
+.row input[type=text]{width:160px;text-align:left}
+.sw{appearance:none;-webkit-appearance:none;width:52px;height:32px;border-radius:99px;background:var(--card2);border:1px solid var(--line);position:relative;flex:none;cursor:pointer;transition:background .2s}
+.sw::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:transform .2s}
+.sw:checked{background:var(--acc);border-color:var(--acc)}.sw:checked::after{transform:translateX(20px)}
+.presets{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}.presets button{min-height:44px;padding:0 14px;border-radius:12px;background:var(--card2);font-weight:700;font-size:14px}
+input[type=range]{width:100%;accent-color:var(--acc);height:32px}
+textarea{width:100%;min-height:110px;font:13px/1.4 ui-monospace,monospace;color:var(--ink);background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.help{font-size:14px;color:var(--mute);margin:6px 0 0}
+</style>
+<section id="v-set" class="view">
+<div class="card"><h3>Durées</h3>
+<div class="presets"><button data-p="25,5,15">Classique 25/5</button><button data-p="50,10,20">Long 50/10</button><button data-p="90,20,30">Intensif 90/20</button></div>
+<label class="row">Focus (min)<input type="number" id="s-focus" min="1" max="180" inputmode="numeric"></label>
+<label class="row">Pause courte (min)<input type="number" id="s-short" min="1" max="60" inputmode="numeric"></label>
+<label class="row">Pause longue (min)<input type="number" id="s-long" min="1" max="90" inputmode="numeric"></label>
+<label class="row">Pause longue après (sessions)<input type="number" id="s-every" min="2" max="10" inputmode="numeric"></label>
+</div>
+<div class="card"><h3>Comportement</h3>
+<label class="row">Lancer la pause automatiquement<input type="checkbox" class="sw" id="s-autoB"></label>
+<label class="row">Relancer le focus après la pause<input type="checkbox" class="sw" id="s-autoF"></label>
+<label class="row">Son de fin<input type="checkbox" class="sw" id="s-sound"></label>
+<label class="row">Vibration (Android)<input type="checkbox" class="sw" id="s-vib"></label>
+<label class="row">Garder l'écran allumé pendant le minuteur<input type="checkbox" class="sw" id="s-wake"></label>
+<p class="help">Laisse l'app ouverte pendant une session : sur iPhone, une page web ne peut pas sonner quand elle est en arrière-plan. Le temps reste juste quand tu reviens.</p>
+</div>
+<div class="card"><h3>Profil et objectif</h3>
+<label class="row">Mon nom au classement<input type="text" id="s-name" maxlength="24"></label>
+<label class="row">Objectif par jour (h)<input type="number" id="s-goal" min="0.5" max="12" step="0.5" inputmode="decimal"></label>
+</div>
+<div class="card"><h3>Rythme des adversaires</h3>
+<div class="todayrow"><span>En moyenne par jour</span><b class="big" id="botOut">2 h</b></div>
+<input type="range" id="s-botH" min="0.5" max="6" step="0.25" aria-label="Heures par jour des adversaires">
+<p class="help">Chacun a son propre rythme autour de cette moyenne (de 60 % à 135 %). Le plus fort fait environ <b id="botTop"></b> par jour : c'est la barre à dépasser pour finir premier.</p>
+</div>
+<div class="card"><h3>Sauvegarde</h3>
+<p class="help" id="syncInfo" style="margin-top:0"></p>
+<div class="acts"><button class="btn" id="bExport">Copier mes données</button><button class="btn" id="bImport">Importer</button></div>
+<textarea id="io" placeholder="Colle ici une sauvegarde puis appuie sur Importer" aria-label="Sauvegarde JSON"></textarea>
+<div class="acts"><button class="btn danger" id="bWipe">Tout effacer</button></div>
+</div>
+</section>
+</div>
+
+<style>
+nav{position:fixed;left:0;right:0;bottom:0;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:6px 8px calc(env(safe-area-inset-bottom) + 6px);z-index:5}
+nav div{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+nav button{display:grid;justify-items:center;gap:2px;min-height:54px;font-size:12px;font-weight:500;color:var(--mute);border-radius:14px}
+nav button.on{color:var(--acc)}
+nav svg{width:24px;height:24px}
+#modal{position:fixed;inset:0;background:#0008;display:grid;align-items:end;z-index:9}
+#modal[hidden]{display:none}
+#mbox{background:var(--card);border-radius:26px 26px 0 0;padding:22px 18px calc(env(safe-area-inset-bottom) + 18px);max-width:560px;width:100%;margin:0 auto;max-height:90vh;overflow:auto;animation:up .25s ease}
+@keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+#mbox h3{font-size:22px;margin-bottom:12px}
+.fld{display:grid;gap:6px;margin-bottom:12px;font-size:14px;color:var(--mute)}
+.fld input{min-height:48px;font:inherit;font-size:16px;color:var(--ink);background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:0 12px;width:100%}
+.sws{display:flex;gap:10px;flex-wrap:wrap}.sws button{width:40px;height:40px;border-radius:50%;border:3px solid transparent}.sws button.on{border-color:var(--ink)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 84px);transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;font-weight:700;z-index:10;max-width:90vw;text-align:center}
+#toast[hidden]{display:none}
+</style>
+<nav><div id="tabs">
+<button data-v="timer" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>Minuteur</button>
+<button data-v="courses"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M8 7h7"/></svg>Cours</button>
+<button data-v="board"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21V11H3v10zM15 21V5H9v16zM21 21v-7h-5v7z"/></svg>Classement</button>
+<button data-v="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Stats</button>
+<button data-v="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Réglages</button>
+</div></nav>
+<div id="modal" hidden><div id="mbox" role="dialog" aria-modal="true"></div></div>
+<div id="toast" hidden></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const dk=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parseDk=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+const day0=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate());
+const weekStart=d=>addDays(day0(d),-d.getDay());
+const fmtH=m=>{m=Math.max(0,Math.round(m));const h=Math.floor(m/60),r=m%60;return h?`${h} h ${pad(r)}`:`${r} min`};
+const fmtD=h=>(Math.round(h*10)/10).toString().replace('.',',')+' h';
+const DAYS=['dim.','lun.','mar.','mer.','jeu.','ven.','sam.'];
+const MONTHS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+const fmtDate=d=>`${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+const now=()=>Date.now();
+const COLORS=['#ff9f1c','#5b7cfa','#22b3a1','#e5484d','#a259ff','#2fbf71','#f06292','#8d6e63'];
+
+/* ---------- état ---------- */
+const K='focus-pomodoro.v1';
+function defaults(){return{v:1,upd:0,since:dk(new Date()),
+ set:{focus:25,short:5,long:15,every:4,autoB:true,autoF:false,sound:true,vib:true,wake:true,goal:3,name:'Samuel',botH:2},
+ courses:[
+  {id:'aws',name:'AWS Cloud Foundations',color:'#ff9f1c',target:35,base:120,due:'2027-01-03'},
+  {id:'virt',name:'Virtualisation vSphere',color:'#5b7cfa',target:8,base:0,due:'2026-12-27'},
+  {id:'ccnp',name:'CCNP NetAcad',color:'#22b3a1',target:6,base:0,due:'2026-12-27'}],
+ log:{},t:{mode:'focus',run:false,end:0,rem:25*60000,cyc:0,cid:'ccnp',seg:0}}}
+let S=null;
+try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
+if(!S||!S.set||!S.t)S=defaults();
+
+let dirtyCore=false;const dirtyDays=new Set();
+function save(days){S.upd=now();dirtyCore=true;(days||[]).forEach(d=>d&&dirtyDays.add(d));try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}schedule()}
+
+/* ---------- synchronisation (base de données de l'artifact) ---------- */
+let db=null,base='',ready=false,ft=null,flushing=false,syncMsg='Sauvegardé sur ce téléphone';
+function setSync(m){syncMsg=m;$('#sync').textContent=m;$('#syncInfo').textContent=ready?m+'. Une copie reste aussi sur ce téléphone.':'Tes données sont gardées sur ce téléphone. Copie-les de temps en temps pour avoir une sauvegarde.'}
+function schedule(){if(!ready)return;clearTimeout(ft);ft=setTimeout(flush,1200)}
+async function flush(){
+ if(!ready||flushing)return;flushing=true;
+ try{
+  if(dirtyCore){dirtyCore=false;await db.doc(base+'/core').set({k:'core',set:S.set,courses:S.courses,t:S.t,upd:S.upd,since:S.since})}
+  for(const d of [...dirtyDays]){dirtyDays.delete(d);await db.doc(base+'/d'+d).set({k:'d'+d,e:S.log[d]||[]})}
+  setSync('Synchronisé avec ton compte');
+ }catch(e){setSync('Hors ligne, sauvegardé sur ce téléphone')}
+ flushing=false;if(dirtyCore||dirtyDays.size)schedule();
+}
+async function connect(){
+ try{
+  if(!window.claude||!window.claude.use)return;
+  const [dbx,user]=await Promise.all([window.claude.use('db'),window.claude.use('user')]);
+  if(!dbx||!user)return;
+  const id=await user.id();if(!id)return;
+  db=dbx;base='data/users/'+id;
+  let snap=await db.collection(base).get();
+  if(snap.metadata&&snap.metadata.fromCache){await new Promise(r=>setTimeout(r,3000));snap=await db.collection(base).get();if(snap.metadata&&snap.metadata.fromCache)return}
+  let rc=null;const rd={};
+  for(const d of snap.docs){const v=d.data();if(!v||!v.k)continue;if(v.k==='core')rc=v;else if(v.k[0]==='d')rd[v.k.slice(1)]=v.e||[]}
+  if(rc&&rc.upd>(S.upd||0)){S.set={...S.set,...rc.set};S.courses=rc.courses||S.courses;S.t=rc.t||S.t;S.since=rc.since||S.since;S.upd=rc.upd}else dirtyCore=true;
+  for(const [k,e] of Object.entries(rd)){
+   const loc=S.log[k]||[];const seen=new Set(loc.map(x=>x.at+'|'+x.c));const m=[...loc];
+   for(const x of e)if(!seen.has(x.at+'|'+x.c))m.push(x);
+   S.log[k]=m.sort((a,b)=>a.at-b.at);if(m.length!==e.length)dirtyDays.add(k)}
+  for(const k of Object.keys(S.log))if(!(k in rd))dirtyDays.add(k);
+  try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}
+  ready=true;setSync('Synchronisé avec ton compte');fillSettings();renderAll();flush();
+ }catch(e){}
+}
+
+/* ---------- minuteur ---------- */
+const MODES={focus:['Focus','var(--acc)'],short:['Pause courte','var(--teal)'],long:['Pause longue','var(--blue)']};
+const dur=m=>S.set[m]*60000;
+const remaining=()=>S.t.run?Math.max(0,S.t.end-now()):S.t.rem;
+const course=id=>S.courses.find(c=>c.id===id);
+function logFocus(until){
+ const t=S.t;if(t.mode!=='focus'||!t.seg)return null;
+ const s=Math.round((until-t.seg)/1000),start=t.seg;t.seg=0;if(s<20)return null;
+ const day=dk(new Date(start));(S.log[day]=S.log[day]||[]).push({c:t.cid,s,at:start});return day}
+function begin(at){const t=S.t;if(t.rem<=0)t.rem=dur(t.mode);t.end=at+t.rem;t.run=true;if(t.mode==='focus')t.seg=at}
+function start(){unlock();if(S.t.run)return;if(!course(S.t.cid)&&S.courses[0])S.t.cid=S.courses[0].id;begin(now());save();wake(true);renderAll()}
+function pause(){const t=S.t;if(!t.run)return;t.rem=Math.max(0,t.end-now());t.run=false;save([logFocus(now())]);wake(false);renderAll()}
+function reset(){const t=S.t;const d=t.run?logFocus(now()):null;t.run=false;t.rem=dur(t.mode);save([d]);wake(false);renderAll()}
+function advance(at,natural){
+ const t=S.t;let d=null;
+ if(t.mode==='focus'){d=t.run?logFocus(at):null;t.seg=0;t.cyc++;t.mode=t.cyc%S.set.every===0?'long':'short'}else t.mode='focus';
+ t.run=false;t.rem=dur(t.mode);
+ const auto=t.mode==='focus'?S.set.autoF:S.set.autoB;
+ if(natural){ring();if(auto&&now()-at<90000)begin(at)}
+ if(!t.run)wake(false);
+ save([d]);renderAll();
+}
+function setMode(m){const t=S.t;const d=t.run?logFocus(now()):null;t.run=false;t.mode=m;t.rem=dur(m);t.seg=0;save([d]);wake(false);renderAll()}
+function setCourse(id){const t=S.t;let d=null;if(t.run&&t.mode==='focus'){d=logFocus(now());t.seg=now()}t.cid=id;save([d]);renderAll()}
+
+let ac=null;
+function unlock(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume()}catch(e){}}
+function ring(){
+ const m=S.t.mode==='focus'?'Pause terminée, au boulot !':'Session terminée, prends ta pause !';
+ toast(m);
+ if(S.set.vib&&navigator.vibrate)try{navigator.vibrate([300,150,300,150,300])}catch(e){}
+ if(!ac||!S.set.sound)return;
+ try{[0,.35,.7].forEach((o,i)=>{const g=ac.createGain(),os=ac.createOscillator(),t0=ac.currentTime+o;os.type='sine';os.frequency.value=i===2?1046:784;g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(.35,t0+.02);g.gain.exponentialRampToValueAtTime(.0001,t0+.3);os.connect(g).connect(ac.destination);os.start(t0);os.stop(t0+.32)})}catch(e){}
+}
+let wl=null;
+async function wake(on){try{if(on&&S.set.wake&&navigator.wakeLock){if(!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}else if(!on&&wl){const w=wl;wl=null;await w.release()}}catch(e){}}
+
+/* ---------- calculs ---------- */
+const live=()=>{const t=S.t;return t.run&&t.mode==='focus'&&t.seg?(now()-t.seg)/60000:0};
+const dayMin=k=>(S.log[k]||[]).reduce((a,x)=>a+x.s,0)/60;
+const todayMin=()=>dayMin(dk(new Date()))+live();
+function courseDone(c){let m=c.base||0;for(const k in S.log)for(const x of S.log[k])if(x.c===c.id)m+=x.s/60;if(S.t.cid===c.id)m+=live();return m}
+function weekMin(ws){let m=0;for(let i=0;i<7;i++)m+=dayMin(dk(addDays(ws,i)));if(dk(ws)===dk(weekStart(new Date())))m+=live();return m}
+function weekCourse(ws,id){let m=0;for(let i=0;i<7;i++)for(const x of S.log[dk(addDays(ws,i))]||[])if(x.c===id)m+=x.s/60;if(S.t.cid===id&&dk(ws)===dk(weekStart(new Date())))m+=live();return m}
+
+/* adversaires : temps calculé à partir de l'heure, pas stocké */
+const BOTS=[['Aminata Diallo',1.35,'#e76f51'],['Moussa Ndiaye',1.22,'#3d85c6'],['Grâce Mbuyi',1.12,'#a259ff'],['Ibrahima Fall',1.03,'#2a9d8f'],['Fatou Sow',.96,'#d4a017'],['Patrick Kabongo',.9,'#6d8b3a'],['Chloé Martin',.82,'#e05297'],['Yannick Ilunga',.72,'#8d6e63'],['Awa Ba',.6,'#5c6bc0']];
+function hash(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0)/4294967295}
+function botDay(i,d,nd){
+ const k=dk(d),tk=dk(nd);if(k>tk)return 0;
+ const full=S.set.botH*60*BOTS[i][1]*(.82+.36*hash(i+'|'+k));if(k<tk)return full;
+ const h=nd.getHours()+nd.getMinutes()/60,s=7+3*hash('s'+i+k),e=s+11+3*hash('e'+i+k);
+ return full*Math.min(1,Math.max(0,(h-s)/(e-s)))}
+function board(ws,nd){
+ const rows=BOTS.map((b,i)=>{let m=0;for(let j=0;j<7;j++)m+=botDay(i,addDays(ws,j),nd);return{name:b[0],color:b[2],m}});
+ rows.push({name:S.set.name||'Moi',color:'var(--acc)',m:weekMin(ws),me:true});
+ return rows.sort((a,b)=>b.m-a.m)}
+const initials=n=>n.split(/\s+/).map(w=>w[0]||'').join('').slice(0,2).toUpperCase();
+
+/* ---------- affichage ---------- */
+let view='timer';
+const TITLES={timer:'Minuteur',courses:'Mes cours',board:'Classement',stats:'Statistiques',set:'Réglages'};
+const C=2*Math.PI*116;
+function updTimer(){
+ const t=S.t,rem=remaining(),tot=dur(t.mode)||1;
+ const sec=Math.ceil(rem/1000),txt=pad(Math.floor(sec/60))+':'+pad(sec%60);
+ $('#ttime').textContent=txt;
+ const p=$('#prog');p.style.strokeDasharray=C;p.style.strokeDashoffset=C*(1-Math.min(1,rem/tot));
+ document.title=t.run?`${txt} · ${MODES[t.mode][0]}`:'Focus Pomodoro';
+}
+function renderTimer(){
+ const t=S.t,[lab,col]=MODES[t.mode];
+ document.documentElement.style.setProperty('--mc',col);
+ $('#modes').innerHTML=Object.entries(MODES).map(([k,v])=>`<button data-m="${k}" class="${k===t.mode?'on':''}">${v[0]}</button>`).join('');
+ $('#tlabel').textContent=t.run?lab:(t.rem<dur(t.mode)?lab+' · en pause':lab);
+ const c=course(t.cid);$('#tcourse').textContent=t.mode==='focus'&&c?c.name:'Respire, bouge, bois de l\'eau';
+ const n=S.set.every,done=t.cyc%n;$('#dots').innerHTML=Array.from({length:n},(_,i)=>`<i class="${i<done?'f':''}"></i>`).join('');
+ $('#bMain').textContent=t.run?'Pause':(t.rem<dur(t.mode)?'Reprendre':'Démarrer');
+ $('#cchips').innerHTML=S.courses.map(c=>`<button data-c="${esc(c.id)}" class="${c.id===t.cid?'on':''}" style="--cc:${esc(c.color)}"><b></b>${esc(c.name)}</button>`).join('');
+ const tm=todayMin(),g=S.set.goal*60;
+ $('#todayCard').innerHTML=`<div class="todayrow"><span class="lbl">Aujourd'hui</span><span class="lbl">Objectif ${fmtD(S.set.goal)}</span></div>
+ <div class="todayrow"><span class="big">${fmtH(tm)}</span><span>${tm>=g?'<span class="tag k">Objectif atteint</span>':'Reste '+fmtH(g-tm)}</span></div>
+ <div class="bar"><i style="width:${Math.min(100,tm/g*100)}%"></i></div>`;
+ updTimer();
+}
+function daysLeft(due){const d=Math.round((parseDk(due)-day0(new Date()))/864e5)+1;return d}
+function renderCourses(){
+ let td=0,tt=0,maxDue='';
+ const cards=S.courses.map(c=>{
+  const done=courseDone(c)/60,left=Math.max(0,c.target-done),pct=c.target?Math.min(100,done/c.target*100):0;
+  td+=Math.min(done,c.target);tt+=c.target;if(c.due&&c.due>maxDue&&left>0)maxDue=c.due;
+  let meta='';
+  if(left<=0)meta='<span class="tag k">Terminé</span>';
+  else if(c.due){const dl=daysLeft(c.due);if(dl<1)meta=`<span class="tag w">Échéance dépassée</span><span>Reste ${fmtD(left)}</span>`;
+   else{const need=left/dl;meta=`<span>Reste ${fmtD(left)}</span><span>Échéance ${fmtDate(parseDk(c.due))}</span><span class="tag ${need>S.set.goal?'w':'k'}">${fmtD(need)} / jour</span>`}}
+  else meta=`<span>Reste ${fmtD(left)}</span>`;
+  return`<div class="card"><div class="cr"><span class="dot" style="background:${esc(c.color)}"></span><h3>${esc(c.name)}</h3><button data-e="${esc(c.id)}">Modifier</button></div>
+  <div class="num"><span class="big">${fmtD(done)}</span><small>sur ${fmtD(c.target)} · ${Math.round(pct)} %</small></div>
+  <div class="bar"><i style="width:${pct}%;background:${esc(c.color)}"></i></div><div class="meta">${meta}</div></div>`}).join('');
+ const gl=Math.max(0,tt-td),gp=tt?td/tt*100:0;
+ let gm=`<span>Reste ${fmtD(gl)}</span>`;
+ if(gl>0&&maxDue){const dl=daysLeft(maxDue);if(dl>=1)gm+=`<span>Jusqu'au ${fmtDate(parseDk(maxDue))} : ${fmtD(gl/dl)} par jour</span>`}
+ $('#courses').innerHTML=`<div class="card glob"><div class="lbl">Total, tous cours</div><div class="num"><span class="big">${fmtD(td)}</span><small>sur ${fmtD(tt)} · ${Math.round(gp)} %</small></div><div class="bar"><i style="width:${gp}%"></i></div><div class="meta">${gm}</div></div>`+cards;
+}
+function renderBoard(){
+ const nd=new Date(),ws=weekStart(nd),rows=board(ws,nd),top=rows[0].m||1,me=rows.findIndex(r=>r.me);
+ const next=addDays(ws,7),ms=next-nd,dd=Math.floor(ms/864e5),hh=Math.floor(ms%864e5/36e5);
+ let msg;
+ if(me===0)msg=`Tu es premier, avec ${fmtH(rows[0].m-rows[1].m)} d'avance sur ${esc(rows[1].name)}. Ne lâche rien.`;
+ else msg=`Encore ${fmtH(rows[me-1].m-rows[me].m+1)} pour passer devant ${esc(rows[me-1].name)} et prendre la ${me===1?'1re':me+'e'} place.`;
+ const list=rows.map((r,i)=>`<li class="${r.me?'me':''}"><span class="rk ${i<3?'m'+i:''}">${i+1}</span><span class="av" style="background:${r.color}">${esc(initials(r.name))}</span><div class="nm"><b>${esc(r.name)}${r.me?' (toi)':''}</b><div class="bar"><i style="width:${r.m/top*100}%;background:${r.color}"></i></div></div><span class="hv">${fmtH(r.m)}</span></li>`).join('');
+ let hist='';const since=parseDk(S.since);
+ for(let w=1;w<=8;w++){const pws=addDays(ws,-7*w);if(addDays(pws,7)<=weekStart(since))break;
+  const end=new Date(addDays(pws,7)-1),r=board(pws,end),i=r.findIndex(x=>x.me);
+  hist+=`<li><span>Semaine du ${fmtDate(pws)}</span><b>${i+1}${i?'e':'er'} · ${fmtH(r[i].m)}</b></li>`}
+ $('#board').innerHTML=`<div class="card"><div class="wk"><span class="lbl">Du ${fmtDate(ws)} au ${fmtDate(addDays(ws,6))}</span><span class="lbl">Remise à zéro dans ${dd} j ${hh} h</span></div><p class="msg">${msg}</p></div>
+ <div class="card" style="padding:8px"><ul class="lb">${list}</ul></div>
+ ${hist?`<div class="card"><h3>Semaines précédentes</h3><ul class="hist">${hist}</ul></div>`:''}
+ <p class="lbl" style="text-align:center">Adversaires fictifs, environ ${fmtD(S.set.botH)} par jour en moyenne. Le classement repart à zéro chaque dimanche à 00 h.</p>`;
+}
+function streak(){const g=S.set.goal*60;let d=day0(new Date()),n=0;if(todayMin()<g)d=addDays(d,-1);while(dayMin(dk(d))>=g&&n<999){n++;d=addDays(d,-1)}return n}
+function renderStats(){
+ const nd=new Date(),g=S.set.goal*60,ws=weekStart(nd);
+ const days=[];for(let i=6;i>=0;i--){const d=addDays(day0(nd),-i),k=dk(d);days.push({d,m:dayMin(k)+(i===0?live():0)})}
+ const mx=Math.max(g,...days.map(x=>x.m))||1;
+ const rows=days.map(x=>`<div class="r"><span>${DAYS[x.d.getDay()]} ${x.d.getDate()}</span><div class="bar"><i style="width:${x.m/mx*100}%;background:${x.m>=g?'var(--ok)':'var(--acc)'}"></i><span class="goal" style="left:${g/mx*100}%"></span></div><span>${fmtH(x.m)}</span></div>`).join('');
+ const wk=S.courses.map(c=>({c,m:weekCourse(ws,c.id)})).filter(x=>x.m>0);
+ const wtot=wk.reduce((a,x)=>a+x.m,0)||1;
+ const per=wk.length?wk.map(x=>`<div class="r"><span class="dot" style="width:12px;height:12px;border-radius:50%;background:${esc(x.c.color)}"></span><div><div style="font-size:14px">${esc(x.c.name)}</div><div class="bar"><i style="width:${x.m/wtot*100}%;background:${esc(x.c.color)}"></i></div></div><span>${fmtH(x.m)}</span></div>`).join(''):'<p class="help">Rien encore cette semaine.</p>';
+ const tk=dk(nd),ses=(S.log[tk]||[]).map((x,i)=>({x,i})).reverse();
+ const sl=ses.length?ses.map(({x,i})=>{const c=course(x.c),d=new Date(x.at);return`<li><span class="dot" style="background:${c?esc(c.color):'#999'}"></span><span>${pad(d.getHours())}:${pad(d.getMinutes())} · ${c?esc(c.name):'Cours supprimé'}</span><b>${fmtH(x.s/60)}</b><button data-del="${i}" aria-label="Supprimer cette session">×</button></li>`}).join(''):'<p class="help">Aucune session aujourd\'hui. Lance le minuteur !</p>';
+ const st=streak();
+ $('#stats').innerHTML=`<div class="kpis"><div class="card"><div class="lbl">Aujourd'hui</div><div class="big">${fmtH(todayMin())}</div><div class="lbl">sur ${fmtD(S.set.goal)}</div></div><div class="card"><div class="lbl">Série</div><div class="big">${st} jour${st>1?'s':''}</div><div class="lbl">objectif atteint d'affilée</div></div></div>
+ <div class="card days"><h3>7 derniers jours</h3>${rows}<p class="help">Le trait marque ton objectif de ${fmtD(S.set.goal)}.</p></div>
+ <div class="card days"><h3>Cette semaine par cours</h3>${per}</div>
+ <div class="card"><h3>Sessions du jour</h3><ul class="sess">${sl}</ul></div>`;
+}
+function fillSettings(){
+ const s=S.set;['focus','short','long','every','goal','name','botH'].forEach(k=>{$('#s-'+k).value=s[k]});
+ ['autoB','autoF','sound','vib','wake'].forEach(k=>{$('#s-'+k).checked=!!s[k]});
+ botLabel();setSync(syncMsg);
+}
+function botLabel(){$('#botOut').textContent=fmtD(S.set.botH);$('#botTop').textContent=fmtD(S.set.botH*1.35)}
+function renderAll(){
+ renderTimer();
+ if(view==='courses')renderCourses();if(view==='board')renderBoard();if(view==='stats')renderStats();
+}
+function show(v){view=v;document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));
+ document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+ $('#title').textContent=TITLES[v];renderAll();scrollTo(0,0)}
+
+/* ---------- fenêtres ---------- */
+function openModal(html){$('#mbox').innerHTML=html;$('#modal').hidden=false}
+function closeModal(){$('#modal').hidden=true;$('#mbox').innerHTML=''}
+function confirmBox(title,text,label,fn){openModal(`<h3>${title}</h3><p>${text}</p><div class="acts"><button class="btn" data-x>Annuler</button><button class="btn pri" id="mOk">${label}</button></div>`);$('#mOk').onclick=()=>{closeModal();fn()}}
+let tt=null;function toast(m){const e=$('#toast');e.textContent=m;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,3500)}
+function editCourse(id){
+ const c=course(id)||{id:'',name:'',color:COLORS[S.courses.length%COLORS.length],target:10,base:0,due:''};
+ let col=c.color;
+ openModal(`<h3>${id?'Modifier le cours':'Nouveau cours'}</h3>
+ <label class="fld">Nom<input id="cName" maxlength="40" value="${esc(c.name)}"></label>
+ <div class="two"><label class="fld">Objectif (h)<input id="cTarget" type="number" min="0.5" step="0.5" inputmode="decimal" value="${c.target}"></label>
+ <label class="fld">Déjà fait avant l'app (h)<input id="cBase" type="number" min="0" step="0.5" inputmode="decimal" value="${(c.base||0)/60}"></label></div>
+ <label class="fld">Échéance<input id="cDue" type="date" value="${esc(c.due||'')}"></label>
+ <div class="fld">Couleur<div class="sws" id="cCols">${COLORS.map(x=>`<button data-col="${x}" class="${x===col?'on':''}" style="background:${x}" aria-label="Couleur ${x}"></button>`).join('')}</div></div>
+ <div class="acts"><button class="btn pri" id="cSave">Enregistrer</button><button class="btn" data-x>Annuler</button>${id?'<button class="btn danger" id="cDel">Supprimer</button>':''}</div>`);
+ $('#cCols').onclick=e=>{const b=e.target.closest('[data-col]');if(!b)return;col=b.dataset.col;document.querySelectorAll('#cCols button').forEach(x=>x.classList.toggle('on',x===b))};
+ $('#cSave').onclick=()=>{
+  const name=$('#cName').value.trim();if(!name){$('#cName').focus();return}
+  const v={id:c.id||'c'+Math.random().toString(36).slice(2,8),name,color:col,target:Math.max(.5,parseFloat($('#cTarget').value)||1),base:Math.max(0,(parseFloat($('#cBase').value)||0)*60),due:$('#cDue').value||''};
+  if(id)S.courses=S.courses.map(x=>x.id===id?v:x);else S.courses.push(v);
+  save();closeModal();renderAll()};
+ if(id)$('#cDel').onclick=()=>confirmBox('Supprimer ce cours ?',`« ${esc(c.name)} » disparaît de la liste. Les heures déjà faites restent dans ton total du jour et au classement.`,'Supprimer',()=>{S.courses=S.courses.filter(x=>x.id!==id);if(S.t.cid===id)S.t.cid=S.courses[0]?S.courses[0].id:'';save();renderAll()});
+}
+
+/* ---------- événements ---------- */
+$('#tabs').onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)};
+$('#modes').onclick=e=>{const b=e.target.closest('[data-m]');if(b&&b.dataset.m!==S.t.mode)setMode(b.dataset.m)};
+$('#cchips').onclick=e=>{const b=e.target.closest('[data-c]');if(b)setCourse(b.dataset.c)};
+$('#bMain').onclick=()=>S.t.run?pause():start();
+$('#bReset').onclick=reset;
+$('#bSkip').onclick=()=>{unlock();advance(now(),false)};
+$('#courses').onclick=e=>{const b=e.target.closest('[data-e]');if(b)editCourse(b.dataset.e)};
+$('#bAdd').onclick=()=>editCourse('');
+$('#stats').onclick=e=>{const b=e.target.closest('[data-del]');if(!b)return;const k=dk(new Date()),i=+b.dataset.del;
+ confirmBox('Supprimer cette session ?','Ce temps sera retiré de tes totaux et du classement.','Supprimer',()=>{S.log[k].splice(i,1);save([k]);renderAll()})};
+$('#modal').onclick=e=>{if(e.target.id==='modal'||e.target.closest('[data-x]'))closeModal()};
+document.querySelector('.presets').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;const [f,s,l]=b.dataset.p.split(',').map(Number);Object.assign(S.set,{focus:f,short:s,long:l});if(!S.t.run)S.t.rem=dur(S.t.mode);save();fillSettings();renderAll();toast('Durées : '+f+' / '+s+' / '+l+' min')};
+$('#v-set').addEventListener('change',e=>{
+ const id=e.target.id;if(!id.startsWith('s-'))return;const k=id.slice(2),s=S.set;
+ if(e.target.type==='checkbox')s[k]=e.target.checked;
+ else if(k==='name')s.name=e.target.value.trim()||'Moi';
+ else{const lim={focus:[1,180],short:[1,60],long:[1,90],every:[2,10],goal:[.5,12],botH:[.5,6]}[k];let v=parseFloat(e.target.value);if(isNaN(v))v=s[k];v=Math.min(lim[1],Math.max(lim[0],v));if(k!=='goal'&&k!=='botH')v=Math.round(v);s[k]=v;e.target.value=v}
+ if(['focus','short','long'].includes(k)&&!S.t.run)S.t.rem=dur(S.t.mode);
+ save();botLabel();renderAll()});
+$('#s-botH').oninput=e=>{S.set.botH=parseFloat(e.target.value);botLabel()};
+$('#bExport').onclick=async()=>{const j=JSON.stringify(S);$('#io').value=j;try{await navigator.clipboard.writeText(j);toast('Sauvegarde copiée')}catch(e){$('#io').select();toast('Sélectionne le texte et copie-le')}};
+$('#bImport').onclick=()=>{let d;try{d=JSON.parse($('#io').value)}catch(e){toast('Ce texte n\'est pas une sauvegarde valide');return}
+ if(!d||!d.set||!Array.isArray(d.courses)||!d.log){toast('Sauvegarde incomplète');return}
+ confirmBox('Importer cette sauvegarde ?','Elle remplace toutes les données actuelles de l\'app.','Importer',()=>{const old=Object.keys(S.log);S={...defaults(),...d,t:{...defaults().t,...d.t,run:false}};old.concat(Object.keys(S.log)).forEach(k=>{S.log[k]=S.log[k]||[];dirtyDays.add(k)});save();fillSettings();renderAll();toast('Données importées')})};
+$('#bWipe').onclick=()=>confirmBox('Tout effacer ?','Sessions, cours et réglages reviennent à zéro. Copie tes données avant si tu veux les garder.','Tout effacer',()=>{const old=Object.keys(S.log);S=defaults();old.forEach(k=>{S.log[k]=[];dirtyDays.add(k)});save();fillSettings();renderAll();toast('Tout est remis à zéro')});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){tick();if(S.t.run)wake(true);renderAll()}});
+
+let lastFull=0;
+function tick(){
+ if(S.t.run&&now()>=S.t.end){advance(S.t.end,true);return}
+ updTimer();
+ if(now()-lastFull>20000){lastFull=now();renderAll()}
+}
+setInterval(tick,250);
+fillSettings();renderAll();tick();
+setTimeout(connect,0);
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
